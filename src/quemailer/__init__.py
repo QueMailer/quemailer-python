@@ -4,7 +4,7 @@
 >>> qm = QueMailer("qm_your_api_key")
 >>> qm.send(
 ...     from_address={"email": "hello@yourdomain.com", "name": "Acme"},
-...     to=[{"email": "jane@example.com"}],
+...     to=[{"email": "janei@example.com"}],
 ...     subject="Welcome!",
 ...     html="<h1>Hello!</h1>",
 ... )
