@@ -1,0 +1,47 @@
+name: publish
+
+# Push a version tag to release, e.g.:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Tests run first; the package is published to PyPI only if they pass.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install .
+      - run: python -m unittest discover -s tests -v
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # required for PyPI Trusted Publishing (no API token)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Fail early if the tag (v1.2.3) doesn't match __version__ in the code.
+      - name: Check tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          ver="$(sed -n 's/.*__version__ = "\(.*\)".*/\1/p' src/quemailer/__init__.py)"
+          echo "tag=$tag code=$ver"
+          test "$tag" = "$ver" || { echo "::error::tag v$tag != __version__ $ver"; exit 1; }
+      - run: pipx run build
+      - run: pipx run twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1

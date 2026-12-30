@@ -1,0 +1,21 @@
+# Build output
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Caches
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+Thumbs.db

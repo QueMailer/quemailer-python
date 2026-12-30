@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quemailer"
+dynamic = ["version"]
+description = "Official Python SDK for the QueMailer email API."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Rajinsharwar" }]
+keywords = ["quemailer", "email", "transactional", "mail", "smtp", "batch", "api"]
+dependencies = []
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Email",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://quemailer.com"
+Documentation = "https://quemailer.com/docs"
+Repository = "https://github.com/QueMailer/quemailer-python"
+Issues = "https://github.com/QueMailer/quemailer-python/issues"
+
+[tool.hatch.version]
+path = "src/quemailer/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quemailer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/quemailer", "/README.md", "/LICENSE", "/tests"]
