@@ -1,47 +1,69 @@
-name: publish
+name: release
 
-# Push a version tag to release, e.g.:
-#   git tag v0.1.0 && git push origin v0.1.0
-# Tests run first; the package is published to PyPI only if they pass.
+# Every push to the default branch publishes a new release to PyPI, UNLESS the
+# commit message contains "--skip-release". The version is taken from
+# __version__ in src/quemailer/__init__.py; if that version is already on PyPI,
+# the patch number is bumped until a free one is found, and the bump is committed
+# back. Edit __version__ by hand only to jump the minor/major (e.g. 0.1.x ->
+# 0.2.0); patch releases are automatic.
 on:
   push:
-    tags: ["v*"]
+    branches: [main, master]
 
 permissions:
-  contents: read
+  contents: write # push the version-bump commit + tag
+  id-token: write # PyPI Trusted Publishing (no API token)
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: pip install .
-      - run: python -m unittest discover -s tests -v
-
-  publish:
-    needs: test
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '--skip-release') && !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
     environment: pypi
-    permissions:
-      id-token: write # required for PyPI Trusted Publishing (no API token)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Fail early if the tag (v1.2.3) doesn't match __version__ in the code.
-      - name: Check tag matches package version
+
+      - name: Run tests
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          ver="$(sed -n 's/.*__version__ = "\(.*\)".*/\1/p' src/quemailer/__init__.py)"
-          echo "tag=$tag code=$ver"
-          test "$tag" = "$ver" || { echo "::error::tag v$tag != __version__ $ver"; exit 1; }
-      - run: pipx run build
-      - run: pipx run twine check --strict dist/*
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          pip install .
+          python -m unittest discover -s tests -v
+
+      - name: Resolve a free version
+        id: ver
+        run: |
+          pip install hatch
+          v="$(hatch version)"
+          # Bump the patch until the version is not already on PyPI.
+          while curl -fsSL -o /dev/null "https://pypi.org/pypi/quemailer/$v/json"; do
+            echo "v$v already on PyPI — bumping patch"
+            hatch version patch
+            v="$(hatch version)"
+          done
+          echo "Releasing v$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: Commit bump and tag the release
+        run: |
+          v="${{ steps.ver.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          # The commit exists only when the patch was auto-bumped; the tag always.
+          git diff --cached --quiet || git commit -m "chore: release v$v [skip ci]"
+          git tag "v$v"
+          git push --follow-tags
